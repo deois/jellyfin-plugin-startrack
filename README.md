@@ -17,6 +17,9 @@
 
 ---
 
+
+> **Fork note (deois):** adds "Home videos and photos" libraries (item type `Video`) on top of 1.8.4 - the rating panel, a **Home videos** tab in My Ratings, and poster badges on folders (highest rated video directly inside). Installed by hand from this branch, so the upstream catalogue does not overwrite it.
+
 ## 📑 Table of contents
 
 - [Overview](#overview)

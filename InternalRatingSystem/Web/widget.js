@@ -697,6 +697,11 @@
         return m ? m[1] : null;
     }
 
+    // 'Video' is what a "Home videos and photos" library gives every clip.
+    function isRateableType(type) {
+        return ['Movie', 'Series', 'Season', 'Episode', 'Video'].indexOf(type) !== -1;
+    }
+
     function getItemType(id) {
         var auth = getAuth(), uid = getUserId();
         if (!auth || !uid) return Promise.resolve(null);
@@ -2772,7 +2777,7 @@
     var _overlay = null;
     var _overlayData = null; // merged array after metadata fetch
     var _sortKey = 'ratedAt-desc';
-    var _activeTab = 'all'; // 'all' | 'Movie' | 'Series' | 'Season' | 'Episode' | 'Anime'
+    var _activeTab = 'all'; // 'all' | 'Movie' | 'Series' | 'Season' | 'Episode' | 'Video' | 'Anime'
     var _overlayView = 'films'; // 'films' | 'watchlist' | 'liked' | 'diary' | 'reviews' | 'recs' | 'lists' | 'members' | 'member-profile'
     var _profileUserId = null;
     var _profileUserName = '';
@@ -2986,6 +2991,7 @@
                     '<button class="ir-ov-tab" data-tab="Series">TV Shows</button>' +
                     '<button class="ir-ov-tab" data-tab="Season">Seasons</button>' +
                     '<button class="ir-ov-tab" data-tab="Episode">Episodes</button>' +
+                    '<button class="ir-ov-tab" data-tab="Video">Home videos</button>' +
                     '<button class="ir-ov-tab" data-tab="Anime">Anime</button>' +
                 '</div>' +
                 // Collapsible Letterboxd sync panel (inside the overlay topbar,
@@ -4438,7 +4444,8 @@
                     if (sameType.length >= 4) {
                         var typeName = newType === 'Series'  ? 'series'
                                      : newType === 'Season'  ? 'seasons'
-                                     : newType === 'Episode' ? 'episodes' : 'films';
+                                     : newType === 'Episode' ? 'episodes'
+                                     : newType === 'Video'   ? 'home videos' : 'films';
                         if (!window.confirm('You already have 4 ' + typeName + ' pinned. Replace the oldest one?')) return;
                         // Drop the oldest one of that type
                         var dropId = sameType[0];
@@ -7368,7 +7375,7 @@
                 // Group existing favorites by type. Order within a group
                 // follows the original storage order so the user controls
                 // the slot positions.
-                var groups = { Movie: [], Series: [], Season: [], Episode: [] };
+                var groups = { Movie: [], Series: [], Season: [], Episode: [], Video: [] };
                 _favItemIds.forEach(function (id) {
                     if (!id) return;
                     var m = meta[id] || {};
@@ -7391,6 +7398,8 @@
                         renderOneFavRow(favsEl, '\u2605 Top 4 Seasons', groups.Season, 'Season');
                     if (groups.Episode.length > 0)
                         renderOneFavRow(favsEl, '\u2605 Top 4 Episodes', groups.Episode, 'Episode');
+                    if (groups.Video.length > 0)
+                        renderOneFavRow(favsEl, '\u2605 Top 4 Home videos', groups.Video, 'Video');
                 } else if (_activeTab === 'Movie') {
                     renderOneFavRow(favsEl, '\u2605 Top 4 Movies', groups.Movie, 'Movie');
                 } else if (_activeTab === 'Series') {
@@ -7399,6 +7408,8 @@
                     renderOneFavRow(favsEl, '\u2605 Top 4 Seasons', groups.Season, 'Season');
                 } else if (_activeTab === 'Episode') {
                     renderOneFavRow(favsEl, '\u2605 Top 4 Episodes', groups.Episode, 'Episode');
+                } else if (_activeTab === 'Video') {
+                    renderOneFavRow(favsEl, '\u2605 Top 4 Home videos', groups.Video, 'Video');
                 } else if (_activeTab === 'Anime') {
                     // Anime items live inside the Movie/Series/Episode
                     // groups — pull anime out of each, cap at 4 total.
@@ -7438,6 +7449,7 @@
                 var hint = type === 'Series'  ? 'pin a series'
                          : type === 'Season'  ? 'pin a season'
                          : type === 'Episode' ? 'pin an episode'
+                         : type === 'Video'   ? 'pin a home video'
                          : type === 'Anime'   ? 'pin an anime'
                          : 'pin a film';
                 ph.innerHTML = '<div class="ir-ov-fav-empty-num">#' + (i + 1) + '</div>' +
@@ -9529,8 +9541,7 @@
         showItem(id);
         getItemType(id).then(function (type) {
             if (id !== _curId) return;
-            if (type !== null && type !== 'Movie' && type !== 'Series' &&
-                type !== 'Season' && type !== 'Episode') hide();
+            if (type !== null && !isRateableType(type)) hide();
         });
     }
 

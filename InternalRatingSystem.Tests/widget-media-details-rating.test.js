@@ -56,6 +56,14 @@ for (const node of nodes) assert.equal(node.classes.has('ir-native-rating-hidden
 syncNativeDetailRating(scope, false);
 for (const node of nodes) assert.equal(node.classes.has('ir-native-rating-hidden'), false);
 
+// A "Home videos and photos" library hands out Type 'Video'; the rating panel
+// must stay open for it, and still close for things that are not a title.
+const isRateableType = vm.runInNewContext(`(${extractFunction('isRateableType')})`);
+for (const type of ['Movie', 'Series', 'Season', 'Episode', 'Video']) assert.equal(isRateableType(type), true, type);
+for (const type of ['Photo', 'Folder', 'Person', 'BoxSet', 'CollectionFolder']) assert.equal(isRateableType(type), false, type);
+assert.match(source, /!isRateableType\(type\)\) hide\(\)/);
+assert.match(source, /data-tab="Video"/);
+
 // Jellyfin mounts its native rating asynchronously, sometimes well after the
 // StarTrack badge. The navigation heartbeat must hide that late node too.
 let badgeEmpty = false;

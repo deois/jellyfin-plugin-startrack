@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.InternalRating.Data;
 using Jellyfin.Plugin.InternalRating.Models;
 using MediaBrowser.Controller.Entities;
@@ -177,11 +178,31 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
             if (itemIds == null) return Ok(result);
             foreach (var id in itemIds.Distinct(StringComparer.OrdinalIgnoreCase).Take(500))
             {
-                if (!Guid.TryParse(id, out _)) continue;
+                if (!Guid.TryParse(id, out var guid)) continue;
                 var r = await _repository.GetRatingsAsync(id).ConfigureAwait(false);
+                if (r == null || r.TotalRatings == 0) r = await BestVideoInFolderAsync(guid).ConfigureAwait(false);
                 if (r != null && r.TotalRatings > 0) result[id] = r;
             }
             return Ok(result);
+        }
+
+        /// <summary>
+        /// A "Home videos and photos" library opens on plain folders, one per
+        /// title, and those are never rated themselves. Their poster shows the
+        /// highest rated video directly inside, or nothing.
+        /// </summary>
+        private async Task<RatingsResponse?> BestVideoInFolderAsync(Guid id)
+        {
+            if (_libraryManager.GetItemById(id) is not Folder folder
+                || folder.GetBaseItemKind() != BaseItemKind.Folder) return null;
+
+            RatingsResponse? best = null;
+            foreach (var video in folder.Children.OfType<Video>())
+            {
+                var r = await _repository.GetRatingsAsync(video.Id.ToString("N")).ConfigureAwait(false);
+                if (r != null && r.TotalRatings > 0 && (best == null || r.AverageRating > best.AverageRating)) best = r;
+            }
+            return best;
         }
 
         /// <summary>Submits or updates the current user's rating for an item.</summary>
