@@ -17,7 +17,7 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
     public class ConfigController : ControllerBase
     {
         private static readonly string[] SupportedLanguages =
-            { "en", "fr", "es", "de", "it", "pt", "zh", "ja" };
+            { "en", "fr", "es", "de", "it", "pt", "zh", "ja", "ko" };
 
         private readonly IConfigurationManager _configManager;
         private readonly LibraryRelinkService _relink;

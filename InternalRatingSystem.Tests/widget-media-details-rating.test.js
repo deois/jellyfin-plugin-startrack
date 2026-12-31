@@ -64,6 +64,13 @@ for (const type of ['Photo', 'Folder', 'Person', 'BoxSet', 'CollectionFolder']) 
 assert.match(source, /!isRateableType\(type\)\) hide\(\)/);
 assert.match(source, /data-tab="Video"/);
 
+// "Not rated yet": ids differ in dashes and case between the two APIs, and a
+// review without stars still counts as unrated.
+const pickUnrated = vm.runInNewContext(`(${extractFunction('pickUnrated')})`);
+assert.deepEqual(
+    Array.from(pickUnrated([{ Id: 'AB-1' }, { Id: 'cd2' }, { Id: 'ef3' }], [{ itemId: 'ab1', stars: 4 }, { itemId: 'ef3', stars: 0 }]), i => i.itemId),
+    ['cd2', 'ef3']);
+
 // Jellyfin mounts its native rating asynchronously, sometimes well after the
 // StarTrack badge. The navigation heartbeat must hide that late node too.
 let badgeEmpty = false;

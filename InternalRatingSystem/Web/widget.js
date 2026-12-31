@@ -92,7 +92,7 @@
         postPlaybackRatingPopup:       true,
         communityRecentMode:           false,
         hiddenOverlayViews:            [],
-        supportedLanguages:            ['en','fr','es','de','it','pt','zh','ja']
+        supportedLanguages:            ['en','fr','es','de','it','pt','zh','ja','ko']
     };
 
     var _STARTRACK_STRINGS_EN = null;   // en.json (reference for substitution)
@@ -224,7 +224,7 @@
             for (var j = 0; j < attrs.length; j++) {
                 var a = attrs[j], v = el.getAttribute(a);
                 if (!v) continue;
-                var stashKey = 'stOrig-' + a;
+                var stashKey = 'stOrig' + a.replace('-', '');   // dataset throws on a hyphen before a lowercase letter
                 var original = el.dataset[stashKey];
                 if (!original && _isKnownEnglish(v)) {
                     original = v;
@@ -404,6 +404,10 @@
             try {
                 var el = document.getElementById('ir-widget');
                 if (el) scrubTranslations(el);
+                ['ir-hdr-link', 'ir-nav-link'].forEach(function (id) {
+                    var link = document.getElementById(id);
+                    if (link) scrubTranslations(link);
+                });
                 var ov = document.getElementById('ir-overlay');
                 // A closed overlay has nothing new to translate; a thousand-card
                 // grid is film titles, which are never UI strings (and a film
@@ -820,6 +824,28 @@
     }
 
     function apiMyRatings(limit)     { return apiFetch(_ST_BASE + '/Plugins/StarTrack/MyRatings' + (limit ? '?limit=' + limit : '')).then(function (r) { return r ? r.json() : null; }); }
+
+    // Everything in the library the current user has not given stars to.
+    // shortcut: whole titles only (no seasons or episodes), widen the type list if someone rates those.
+    function apiMyUnrated() {
+        var auth = getAuth(), uid = getUserId();
+        if (!auth || !uid) return Promise.resolve(null);
+        return Promise.all([
+            apiMyRatings(),
+            fetch(_ST_BASE + '/Users/' + uid + '/Items?Recursive=true&IncludeItemTypes=Movie,Series,Video&Fields=DateCreated&EnableImages=false',
+                { headers: { Authorization: auth } })
+                .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+        ]).then(function (res) {
+            return res[0] && res[1] ? pickUnrated(res[1].Items || [], res[0]) : null;
+        });
+    }
+    function pickUnrated(items, ratings) {
+        var plain = function (id) { return String(id).replace(/-/g, '').toLowerCase(); };
+        var rated = {};
+        ratings.forEach(function (r) { if (r.stars > 0) rated[plain(r.itemId)] = 1; });
+        return items.filter(function (i) { return !rated[plain(i.Id)]; })
+            .map(function (i) { return { itemId: i.Id, ratedAt: i.DateCreated }; });
+    }
 
     // ── Styles ────────────────────────────────────────────────────────────
 
@@ -2419,7 +2445,7 @@
         badge.className = 'ir-page-badge focusable' + (hasRatings ? '' : ' ir-page-badge-empty');
         badge.setAttribute('data-st-page-badge', '1');
         badge.title = hasRatings
-            ? ('StarTrack · ' + data.totalRatings + ' rating' + (data.totalRatings !== 1 ? 's' : '') + ' · click to rate')
+            ? tr(data.totalRatings === 1 ? 'widget.page_badge_title_one' : 'widget.page_badge_title_many', { n: data.totalRatings })
             : 'StarTrack · click to rate';
         if (hasRatings) {
             // [v1.6.2] (#8, locksoft) number in white (like the IMDb rating), star
@@ -2630,7 +2656,7 @@
                     // other sources were playback completion and a Letterboxd
                     // import, so anything watched elsewhere could never be
                     // recorded. This is the manual bridge.
-                    '<button class="ir-log-tb" data-tr="Log a watch">\ud83d\udcd6 Log a watch</button>' +
+                    '<button class="ir-log-tb" data-tr="Log a watch">\ud83d\udcd6 <span>Log a watch</span></button>' +
                     '<div class="ir-log-box" style="display:none">' +
                         '<div class="ir-log-row">' +
                             '<label class="ir-log-label" data-tr="Watched on">Watched on</label>' +
@@ -2861,6 +2887,7 @@
                     '</select>' +
                     '<select class="ir-ov-starfilter">' +
                         '<option value="all">All ratings</option>' +
+                        '<option value="none">Not rated yet</option>' +
                         '<option value="5">5\u2605 only</option>' +
                         '<option value="4.5">4.5\u2605 only</option>' +
                         '<option value="4">4\u2605 only</option>' +
@@ -3151,8 +3178,11 @@
         var starFilterEl = _overlay.querySelector('.ir-ov-starfilter');
         if (starFilterEl) {
             starFilterEl.addEventListener('change', function (e) {
+                var wasUnrated = _starFilter === 'none';
                 _starFilter = e.target.value;
-                if (_overlayData) renderOverlayGrid();
+                // Unrated titles are not in the ratings list, so that choice needs its own fetch.
+                if (_overlayView === 'films' && wasUnrated !== (_starFilter === 'none')) loadOverlayView();
+                else if (_overlayData) renderOverlayGrid();
             });
         }
 
@@ -4627,6 +4657,7 @@
 
     function applyStarFilter(list) {
         if (_starFilter === 'all') return list;
+        if (_starFilter === 'none') return list.filter(function (i) { return !i.stars; });
         // Discrete filter — exact star value match. We compare with a 0.05
         // tolerance because the stored value can have floating-point drift.
         var target = parseFloat(_starFilter);
@@ -4760,11 +4791,13 @@
         else if (_overlayView === 'liked')     emptyText = 'No liked films yet. Tap the heart on the rating panel to like a film.';
         else if (_overlayView === 'diary')     emptyText = 'Your diary is empty. Rate some films or import your Letterboxd diary.csv to see rewatches show up here.';
         else if (_overlayView === 'recs')      emptyText = 'No recommendations yet. Rate a handful of films (especially 4-5 stars) and StarTrack will suggest new titles from genres you love.';
+        else if (_starFilter === 'none' && !source.length) emptyText = tr('empty.all_rated', null, 'You have rated everything.');
         else                                    emptyText = source.length ? 'No titles match.' : 'You haven\'t rated anything yet.';
 
         if (!filtered.length) {
             gridWrap.innerHTML = '<div class="ir-ov-empty">' + esc(emptyText) + '</div>';
             if (countEl) countEl.textContent = '';
+            try { scrubTranslations(gridWrap); } catch (e) {}
             return;
         }
 
@@ -4773,6 +4806,7 @@
                            : _overlayView === 'liked'     ? tr('count.liked', null, 'liked')
                            : _overlayView === 'recs'      ? tr('count.suggested', null, 'suggested')
                            : _overlayView === 'diary'     ? tr('count.diary_entries', null, 'diary entries')
+                           : _starFilter === 'none'       ? tr('count.unrated', null, 'not rated')
                            : tr('count.rated', null, 'rated');
             countEl.textContent = filtered.length + ' ' + labelWord;
         }
@@ -5178,7 +5212,12 @@
         refreshFavoritesRow();
 
         if (_overlayView === 'films') {
-            apiMyRatings().then(function (ratings) { hydrateAndRender(ratings || []); });
+            var unrated = _starFilter === 'none';
+            (unrated ? apiMyUnrated() : apiMyRatings()).then(function (rows) {
+                if (_overlayView !== 'films' || unrated !== (_starFilter === 'none')) return;   // switched meanwhile
+                if (unrated && !rows) { gridWrap.innerHTML = '<div class="ir-ov-empty">' + esc(tr('empty.unrated_failed', null, 'Could not load the library.')) + '</div>'; return; }
+                hydrateAndRender(rows || []);
+            });
         } else if (_overlayView === 'watchlist') {
             // Watchlist view supports a "mine vs everyone" scope toggle.
             // Default is "mine"; the user can flip to see what every other
@@ -7608,7 +7647,7 @@
             a.className = (sibling ? sibling.className + ' ' : '') + 'ir-hdr-navlink';
             a.setAttribute('aria-label', 'My Ratings');
             a.title = 'My Ratings';
-            a.textContent = '★ My Ratings';
+            a.innerHTML = '★&nbsp;<span>My Ratings</span>';
             a.addEventListener('click', function (e) {
                 e.preventDefault(); e.stopPropagation(); openMyRatings();
             });
@@ -7728,7 +7767,7 @@
         }
 
         el.querySelector('.ir-big-avg').textContent = total > 0 ? _fmtAvg(avg) : '\u2013';
-        el.querySelector('.ir-count').textContent   = '(' + total + ' rating' + (total !== 1 ? 's' : '') + ')';
+        el.querySelector('.ir-count').textContent   = tr(total === 1 ? 'ui.panel.ratings_count_one' : 'ui.panel.ratings_count_many', { n: total });
 
         var ratings = (data && data.userRatings) || [];
         var myRat = null;
@@ -9553,6 +9592,7 @@
                 return loadEnglishThenActive(lang);
             }).then(function () {
                 _STARTRACK_READY = true;
+                refreshLangLabels(document);   // the panel may have been built before the server default arrived
                 startI18nWatchdog();
                 applyConfigVisibility();
                 try { startPosterBadges(); } catch (e) {}
@@ -9603,22 +9643,23 @@
         });
     }
 
+    function currentLang() {
+        return _userLangOverride() || _STARTRACK_CONFIG.language || 'en';
+    }
+    function refreshLangLabels(root) {
+        var c = currentLang();
+        root.querySelectorAll('.ir-lang-label').forEach(function (l) {
+            l.textContent = { zh: '中', ja: '日', ko: '한' }[c] || c.toUpperCase();
+        });
+    }
+
     function bindLanguagePickers(root) {
         var btns = root.querySelectorAll('.ir-lang-btn');
         if (!btns.length) return;
-        var langs = _STARTRACK_CONFIG.supportedLanguages || ['en','fr','es','de','it','pt','zh','ja'];
-        var labelMap = { en: 'EN', fr: 'FR', es: 'ES', de: 'DE', it: 'IT', pt: 'PT', zh: '中', ja: '日' };
-        var nameMap  = { en: 'English', fr: 'Français', es: 'Español', de: 'Deutsch', it: 'Italiano', pt: 'Português', zh: '简体中文', ja: '日本語' };
+        var langs = _STARTRACK_CONFIG.supportedLanguages || ['en','fr','es','de','it','pt','zh','ja','ko'];
+        var nameMap  = { en: 'English', fr: 'Français', es: 'Español', de: 'Deutsch', it: 'Italiano', pt: 'Português', zh: '简体中文', ja: '日本語', ko: '한국어' };
 
-        function currentLang() {
-            return _userLangOverride() || _STARTRACK_CONFIG.language || 'en';
-        }
-        function refreshLabel() {
-            var c = currentLang();
-            root.querySelectorAll('.ir-lang-label').forEach(function (l) {
-                l.textContent = labelMap[c] || c.toUpperCase();
-            });
-        }
+        function refreshLabel() { refreshLangLabels(root); }
         refreshLabel();
 
         btns.forEach(function (btn) {
@@ -10270,7 +10311,8 @@
             ['it', 'Italiano'],
             ['pt', 'Português'],
             ['zh', '简体中文'],
-            ['ja', '日本語']
+            ['ja', '日本語'],
+            ['ko', '한국어']
         ];
         var nameOf = function (code) {
             for (var i = 0; i < langs.length; i++) if (langs[i][0] === code) return langs[i][1];

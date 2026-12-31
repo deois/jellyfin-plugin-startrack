@@ -97,6 +97,7 @@
     <EmbeddedResource Include="Web\translations\pt.json" WithCulture="false" LogicalName="Jellyfin.Plugin.InternalRating.Web.translations.pt.json" />
     <EmbeddedResource Include="Web\translations\zh.json" WithCulture="false" LogicalName="Jellyfin.Plugin.InternalRating.Web.translations.zh.json" />
     <EmbeddedResource Include="Web\translations\ja.json" WithCulture="false" LogicalName="Jellyfin.Plugin.InternalRating.Web.translations.ja.json" />
+    <EmbeddedResource Include="Web\translations\ko.json" WithCulture="false" LogicalName="Jellyfin.Plugin.InternalRating.Web.translations.ko.json" />
   </ItemGroup>
 
 </Project>

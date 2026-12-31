@@ -839,5 +839,14 @@
   "yir.rewatches_n_one": "1 rewatch",
   "yir.reviews_n_one": "1 review",
   "yir.words_n_one": "1 word",
-  "yir.likes_received_one": "1 like received"
+  "yir.likes_received_one": "1 like received",
+  "tab.home_videos": "Home videos",
+  "favs.top4_home_videos": "★ Top 4 Home videos",
+  "favs.empty_hint_home_video": "pin a home video",
+  "favs.top4_seasons": "★ Top 4 Seasons",
+  "favs.empty_hint_season": "pin a season",
+  "filter.unrated": "Not rated yet",
+  "count.unrated": "not rated",
+  "empty.all_rated": "You have rated everything.",
+  "empty.unrated_failed": "Could not load the library."
 }
