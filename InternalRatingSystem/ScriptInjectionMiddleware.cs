@@ -39,6 +39,12 @@ namespace Jellyfin.Plugin.InternalRating
             // Remove Accept-Encoding so we always get plain text (not gzip)
             context.Request.Headers.Remove("Accept-Encoding");
 
+            // The ETag is that of the file on disk, so a browser that cached
+            // the page before StarTrack was installed would be told 304 and
+            // keep a page without the script. Always answer with the full page.
+            context.Request.Headers.Remove("If-None-Match");
+            context.Request.Headers.Remove("If-Modified-Since");
+
             var originalBody = context.Response.Body;
 
             try
